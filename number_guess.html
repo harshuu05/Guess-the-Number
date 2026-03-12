@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Number Guesser - Star Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Unbounded:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0e;
+    --card: #141414;
+    --border: #2a2a2a;
+    --accent: #d4ff00;
+    --accent2: #ff4d4d;
+    --accent3: #4daaff;
+    --text: #f0f0f0;
+    --muted: #555;
+    --font-display: 'Unbounded', sans-serif;
+    --font-mono: 'Space Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    overflow: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(212,255,0,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(212,255,0,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.85) 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 440px;
+    padding: 0 16px;
+  }
+
+  .header-label {
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--muted);
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 36px 32px 28px;
+    position: relative;
+    overflow: hidden;
+    transition: box-shadow 0.5s;
+  }
+
+  .card::before, .card::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-color: var(--accent);
+    border-style: solid;
+  }
+  .card::before { top: 10px; left: 10px; border-width: 2px 0 0 2px; }
+  .card::after  { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; }
+
+  .corner-tr, .corner-bl {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-color: var(--accent);
+    border-style: solid;
+  }
+  .corner-tr { top: 10px; right: 10px; border-width: 2px 2px 0 0; }
+  .corner-bl { bottom: 10px; left: 10px; border-width: 0 0 2px 2px; }
+
+  .title {
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .title span { color: var(--accent); }
+
+  .subtitle {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 28px;
+  }
+
+  /* Stars Styling */
+  .stars-container {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 15px;
+    min-height: 24px;
+  }
+  .star {
+    font-size: 24px;
+    color: #222;
+    transition: color 0.3s, transform 0.5s;
+  }
+  .star.active {
+    color: var(--accent);
+    text-shadow: 0 0 10px rgba(212,255,0,0.5);
+  }
+  .star.animate {
+    transform: scale(1.3);
+  }
+
+  .meter-row { margin-bottom: 22px; }
+  .meter-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .meter-track {
+    height: 6px;
+    background: #1c1c1c;
+    border: 1px solid #222;
+    overflow: hidden;
+    position: relative;
+  }
+  .meter-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent3);
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1), background 0.4s;
+    position: relative;
+  }
+  .meter-fill::after {
+    content: '';
+    position: absolute;
+    right: 0; top: -2px; bottom: -2px;
+    width: 3px;
+    background: white;
+    opacity: 0.8;
+  }
+
+  .input-wrap { position: relative; margin-bottom: 14px; }
+
+  #guess-input {
+    width: 100%;
+    background: #0a0a0a;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 30px;
+    font-weight: 700;
+    text-align: center;
+    padding: 18px 20px;
+    outline: none;
+    border-radius: 2px;
+    letter-spacing: 0.05em;
+    transition: border-color 0.2s;
+  }
+  #guess-input::-webkit-inner-spin-button,
+  #guess-input::-webkit-outer-spin-button { display: none; }
+  #guess-input::placeholder { color: #2a2a2a; font-size: 16px; }
+  #guess-input:focus { border-color: var(--accent); }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%  { transform: translateX(-8px); }
+    40%  { transform: translateX(8px); }
+    60%  { transform: translateX(-5px); }
+    80%  { transform: translateX(5px); }
+  }
+  .shake { animation: shake 0.35s ease; }
+
+  #guess-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #0e0e0e;
+    border: none;
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    padding: 18px;
+    cursor: pointer;
+    border-radius: 2px;
+    text-transform: uppercase;
+    transition: background 0.2s, transform 0.1s;
+    overflow: hidden;
+    position: relative;
+  }
+  #guess-btn:hover { background: #e0ff33; }
+  #guess-btn:active { transform: scale(0.98); }
+  #guess-btn.win-btn { background: var(--accent); }
+
+  #feedback {
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-top: 16px;
+    padding: 0 4px;
+    transition: color 0.3s;
+    line-height: 1.5;
+  }
+  #feedback.fb-low  { color: var(--accent3); }
+  #feedback.fb-high { color: var(--accent2); }
+  #feedback.fb-win  { color: var(--accent); font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; }
+  #feedback.fb-err  { color: #f59e0b; }
+
+  .big-num {
+    font-family: var(--font-display);
+    font-size: 56px;
+    font-weight: 900;
+    color: var(--accent);
+    text-align: center;
+    line-height: 1;
+    display: block;
+  }
+
+  .history-section { margin-top: 18px; }
+  .history-label {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .history-dots { display: flex; flex-wrap: wrap; gap: 5px; }
+  .dot {
+    width: 28px; height: 28px;
+    border-radius: 2px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8px; font-weight: 700;
+    transition: transform 0.2s;
+    cursor: default;
+  }
+  .dot.low { background: rgba(77,170,255,0.12); color: var(--accent3); border: 1px solid rgba(77,170,255,0.25); }
+  .dot.high { background: rgba(255,77,77,0.12); color: var(--accent2); border: 1px solid rgba(255,77,77,0.25); }
+  .dot.correct { background: rgba(212,255,0,0.18); color: var(--accent); border: 1px solid rgba(212,255,0,0.4); }
+
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .attempts-label { font-size: 11px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .attempts-label span { color: var(--text); font-size: 16px; font-weight: 700; margin-left: 6px; }
+
+  #reset-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 6px 14px;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    border-radius: 2px;
+    text-transform: uppercase;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  #reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  @keyframes pulse-border {
+    0%,100% { box-shadow: 0 0 0 0 rgba(212,255,0,0.0); }
+    50%      { box-shadow: 0 0 0 6px rgba(212,255,0,0.12); }
+  }
+  .card.won { animation: pulse-border 1.5s ease infinite; border-color: rgba(212,255,0,0.25); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="header-label">Number Guesser &mdash; Rating System</div>
+  <div class="card" id="card">
+    <div class="corner-tr"></div>
+    <div class="corner-bl"></div>
+
+    <h1 class="title">GUESS THE<br><span>NUMBER</span></h1>
+    <p class="subtitle">1 se 100 ke beech &middot; Soch ke daalo</p>
+
+    <!-- Stars Display Area -->
+    <div class="stars-container" id="stars">
+      <span class="star">&#9733;</span>
+      <span class="star">&#9733;</span>
+      <span class="star">&#9733;</span>
+    </div>
+
+    <div class="meter-row">
+      <div class="meter-labels">
+        <span>&#9729; Cold</span>
+        <span>&#128293; Hot</span>
+      </div>
+      <div class="meter-track">
+        <div class="meter-fill" id="meter"></div>
+      </div>
+    </div>
+
+    <div class="input-wrap" id="input-wrap">
+      <input type="number" id="guess-input" placeholder="_ _" min="1" max="100" autofocus>
+    </div>
+
+    <button id="guess-btn">Submit Guess</button>
+
+    <div id="feedback">Ready! Choose the new number</div>
+
+    <div class="history-section">
+      <div class="history-label">Guesses</div>
+      <div class="history-dots" id="history"></div>
+    </div>
+
+    <div class="footer">
+      <div class="attempts-label">Attempts<span id="attempts">0</span></div>
+      <button id="reset-btn">New Game</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti-canvas"></canvas>
+
+<script>
+  let secret = Math.floor(Math.random() * 100) + 1;
+  let attempts = 0;
+  let gameOver = false;
+  let animId;
+
+  const input       = document.getElementById('guess-input');
+  const btn         = document.getElementById('guess-btn');
+  const feedbackEl  = document.getElementById('feedback');
+  const attemptsEl  = document.getElementById('attempts');
+  const resetBtn    = document.getElementById('reset-btn');
+  const meter       = document.getElementById('meter');
+  const inputWrap   = document.getElementById('input-wrap');
+  const historyEl   = document.getElementById('history');
+  const card        = document.getElementById('card');
+  const starIcons   = document.querySelectorAll('.star');
+  const canvas      = document.getElementById('confetti-canvas');
+  const ctx         = canvas.getContext('2d');
+  let confettiParticles = [];
+
+  function setFeedback(html, cls) {
+    feedbackEl.innerHTML = html;
+    feedbackEl.className = cls || '';
+  }
+
+  function updateMeter(val) {
+    const diff = Math.abs(secret - val);
+    const pct  = Math.max(0, 100 - diff);
+    meter.style.width = pct + '%';
+    if (diff <= 3)       meter.style.background = '#d4ff00';
+    else if (diff <= 10) meter.style.background = '#ff4d4d';
+    else if (diff <= 25) meter.style.background = '#f59e0b';
+    else                 meter.style.background = '#4daaff';
+  }
+
+  function addDot(val, type) {
+    const d = document.createElement('div');
+    d.className = 'dot ' + type;
+    d.textContent = val;
+    historyEl.appendChild(d);
+  }
+
+  function shake() {
+    inputWrap.classList.remove('shake');
+    void inputWrap.offsetWidth;
+    inputWrap.classList.add('shake');
+  }
+
+  // Star calculation logic
+  function calculateStars(att) {
+    if (att <= 4) return 3;      // Master
+    if (att <= 8) return 2;      // Pro
+    return 1;                    // Novice
+  }
+
+  function displayStars(count) {
+    starIcons.forEach((star, index) => {
+      setTimeout(() => {
+        if (index < count) {
+          star.classList.add('active', 'animate');
+        }
+      }, index * 200);
+    });
+  }
+
+  function handleGuess() {
+    if (gameOver) return;
+    const val = parseInt(input.value);
+    if (isNaN(val) || val < 1 || val > 100) {
+      setFeedback('1 aur 100 ke beech hi dalo yaar.', 'fb-err');
+      shake();
+      input.value = ''; input.focus();
+      return;
+    }
+    attempts++;
+    attemptsEl.textContent = attempts;
+    updateMeter(val);
+
+    if (val === secret) {
+      addDot(val, 'correct');
+      winGame(val);
+    } else if (val < secret) {
+      setFeedback('&#8593; &nbsp;Too Low try High!', 'fb-low');
+      addDot(val, 'low');
+      shake();
+    } else {
+      setFeedback('&#8595; &nbsp;Too High try Low!', 'fb-high');
+      addDot(val, 'high');
+      shake();
+    }
+    input.value = ''; input.focus();
+  }
+
+  function winGame(val) {
+    gameOver = true;
+    card.classList.add('won');
+    btn.textContent = '\u2713 CORRECT!';
+    btn.classList.add('win-btn');
+
+    const starsEarned = calculateStars(attempts);
+    displayStars(starsEarned);
+
+    const start = performance.now();
+    const dur = 900;
+    function tick(now) {
+      const p = Math.min((now - start) / dur, 1);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const n = Math.floor(ease * val);
+      setFeedback('<span class="big-num">' + n + '</span>', 'fb-win');
+      if (p < 1) requestAnimationFrame(tick);
+      else {
+        let rank = starsEarned === 3 ? "MASTER" : (starsEarned === 2 ? "PRO" : "NOVICE");
+        setTimeout(() => setFeedback('&#127942; &nbsp;' + rank + ' RANK IN ' + attempts + ' ATTEMPTS!', 'fb-win'), 300);
+      }
+    }
+    requestAnimationFrame(tick);
+    launchConfetti();
+  }
+
+  function resetGame() {
+    secret = Math.floor(Math.random() * 100) + 1;
+    attempts = 0; gameOver = false;
+    attemptsEl.textContent = '0';
+    input.value = '';
+    btn.textContent = 'Submit Guess';
+    btn.classList.remove('win-btn');
+    card.classList.remove('won');
+    meter.style.width = '0%';
+    meter.style.background = '#4daaff';
+    historyEl.innerHTML = '';
+    setFeedback('Ready! Choose the new number', '');
+    
+    // Reset Stars
+    starIcons.forEach(star => star.classList.remove('active', 'animate'));
+
+    cancelAnimationFrame(animId);
+    confettiParticles = [];
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    input.focus();
+  }
+
+  function launchConfetti() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    confettiParticles = [];
+    const colors = ['#d4ff00','#ff4d4d','#4daaff','#ffffff','#ff9f00'];
+    for (let i = 0; i < 120; i++) {
+      confettiParticles.push({
+        x: Math.random() * canvas.width,
+        y: -10 - Math.random() * 100,
+        vx: (Math.random() - 0.5) * 3,
+        vy: Math.random() * 4 + 2,
+        size: Math.random() * 7 + 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360,
+        rv: (Math.random() - 0.5) * 6,
+        type: Math.random() > 0.5 ? 'rect' : 'circle'
+      });
+    }
+    drawConf();
+  }
+
+  function drawConf() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    confettiParticles.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.rot += p.rv;
+      if (p.y < canvas.height + 20) alive = true;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot * Math.PI / 180);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, 1 - p.y / canvas.height);
+      if (p.type === 'rect') ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size * 0.5);
+      else { ctx.beginPath(); ctx.arc(0, 0, p.size/2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    });
+    if (alive) animId = requestAnimationFrame(drawConf);
+  }
+
+  btn.addEventListener('click', handleGuess);
+  resetBtn.addEventListener('click', resetGame);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') handleGuess(); });
+  window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+</script>
+</body>
+</html>
